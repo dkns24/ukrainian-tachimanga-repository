@@ -24,6 +24,18 @@ from google.protobuf import json_format
 
 LANGUAGES = {"en", "uk"}
 
+# Big multi-language extensions kept anyway for their English (and Ukrainian) sources.
+# Only their English/Ukrainian sources are listed in the index.
+MULTILANGUAGE_ALLOWLIST = {
+    "eu.kanade.tachiyomi.extension.all.mangadex",
+    "eu.kanade.tachiyomi.extension.all.webtoons",
+    "eu.kanade.tachiyomi.extension.all.mangaplus",
+    "eu.kanade.tachiyomi.extension.all.tappytoon",
+    "eu.kanade.tachiyomi.extension.all.comikey",
+    "eu.kanade.tachiyomi.extension.all.globalcomix",
+    "eu.kanade.tachiyomi.extension.all.pixiv",
+}
+
 REPO_NAME = "Manga UA + EN"
 BADGE = "UA"
 # Most extensions here are signed by Keiyoushi, so their key is the repository key.
@@ -31,8 +43,16 @@ KEIYOUSHI_SIGNING_KEY = "9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a
 
 
 def wanted(ext) -> bool:
-    # Only extensions whose every source is English or Ukrainian; multi-language ones are skipped.
+    # Extensions whose every source is English or Ukrainian, plus the allowlisted multi-language ones.
+    if ext.packageName in MULTILANGUAGE_ALLOWLIST:
+        return any(source.language in LANGUAGES for source in ext.sources)
     return bool(ext.sources) and all(source.language in LANGUAGES for source in ext.sources)
+
+
+def keep_wanted_sources(ext) -> None:
+    kept = [source for source in ext.sources if source.language in LANGUAGES]
+    del ext.sources[:]
+    ext.sources.extend(kept)
 
 
 def relabel(ext) -> None:
@@ -61,6 +81,7 @@ def main() -> None:
             copy = index_pb2.Extension()
             copy.CopyFrom(ext)
             relabel(copy)
+            keep_wanted_sources(copy)
             extensions[copy.packageName] = copy
 
     with open(args.own_urls, encoding="utf-8") as f:

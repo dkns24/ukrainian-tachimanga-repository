@@ -17,7 +17,7 @@
 
 ## Що всередині
 
-- **Усі розширення [Keiyoushi](https://github.com/keiyoushi/extensions-source), у яких є лише англійські або українські джерела** (≈490). Багатомовні розширення (MangaDex, Webtoons, MANGA Plus тощо) не включені. Файли завантажуються безпосередньо з релізів Keiyoushi. Список оновлюється автоматично щодня.
+- **Усі розширення [Keiyoushi](https://github.com/keiyoushi/extensions-source), у яких є лише англійські або українські джерела** (≈490). З багатомовних включені лише найбільші англійські: MangaDex, Webtoons.com, MANGA Plus, Tappytoon, Comikey, GlobalComix, Pixiv (список `MULTILANGUAGE_ALLOWLIST` у `scripts/build_index.py`). Файли завантажуються безпосередньо з релізів Keiyoushi. Список оновлюється автоматично щодня.
 - **Українські**: Zenko, Honey Manga, MANGA/in/UA, Mangarama, Faust, DGManga, ComixTopia.
 - **Картопелька** (kartopelka.fun) — розширення написане тут, у `extensions/uk/kartopelka`. Кожен випуск коміксу — окремий розділ з однією сторінкою.
 
