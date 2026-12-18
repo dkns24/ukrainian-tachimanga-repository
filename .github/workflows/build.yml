@@ -1,0 +1,140 @@
+name: Build extension repository
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Every day, to pick up new and updated Keiyoushi extensions.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-repo
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+        with:
+          path: own
+
+      - name: Get the Keiyoushi build system
+        run: git clone --depth 1 https://github.com/keiyoushi/extensions-source ks
+
+      - name: Add this repository's extensions
+        run: |
+          set -euo pipefail
+          tasks=()
+          includes=""
+          for dir in own/extensions/*/*/; do
+            dir="${dir%/}"
+            name="$(basename "$dir")"
+            lang="$(basename "$(dirname "$dir")")"
+            rm -rf "ks/src/$lang/$name"
+            mkdir -p "ks/src/$lang"
+            cp -r "$dir" "ks/src/$lang/$name"
+            tasks+=(":src:$lang:$name:assembleRelease")
+            includes+="loadIndividualExtension(\"$lang\", \"$name\")"$'\n'
+          done
+          # Configure only our modules instead of all ~1800 Keiyoushi extensions.
+          INCLUDES="$includes" python3 - <<'PY'
+          import os, pathlib
+          path = pathlib.Path("ks/settings.gradle.kts")
+          text = path.read_text()
+          marker = "\nloadAllIndividualExtensions()\n"
+          if marker not in text:
+              raise SystemExit("settings.gradle.kts changed upstream: loadAllIndividualExtensions() call not found")
+          path.write_text(text.replace(marker, "\n" + os.environ["INCLUDES"], 1))
+          PY
+          echo "GRADLE_TASKS=${tasks[*]}" >> "$GITHUB_ENV"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: 25
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare signing key (optional)
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then
+            echo "$SIGNING_KEY" | base64 -d > ks/signingkey.jks
+          else
+            echo "::notice::No SIGNING_KEY secret: extensions are signed with a temporary debug key."
+          fi
+
+      - name: Build extensions
+        working-directory: ks
+        env:
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew $GRADLE_TASKS
+
+      - name: Upload builds to GitHub releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo '{}' > urls.json
+          for info in ks/src/*/*/build/keiyoushi-source-info.json; do
+            build_dir="$(dirname "$info")"
+            pkg="$(jq -r .packageName "$info")"
+            module="$(jq -r .module "$info")"
+            version="$(jq -r .versionName "$info")"
+            apk="$(ls "$build_dir"/outputs/apk/release/*.apk | head -n 1)"
+            jar="$(ls "$build_dir"/outputs/jar/release/*.jar | head -n 1)"
+            tag="${module}-v${version}"
+            if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              gh release create "$tag" "$apk" "$jar" --repo "$GITHUB_REPOSITORY" \
+                --title "$module $version" --notes "Built from ${GITHUB_SHA}"
+            else
+              echo "Release $tag already exists, keeping its files (bump versionCode to publish changes)."
+            fi
+            base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
+            jq --arg p "$pkg" --arg a "$base/$(basename "$apk")" --arg j "$base/$(basename "$jar")" \
+              '.[$p] = {apk: $a, jar: $j}' urls.json > urls.tmp && mv urls.tmp urls.json
+          done
+          cat urls.json
+
+      - name: Build the index
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet protobuf
+          curl -fsSL https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.json -o keiyoushi-index.json
+          PYTHONPATH=ks/.github/scripts python3 own/scripts/build_index.py \
+            --keiyoushi-index keiyoushi-index.json \
+            --own-builds ks/src \
+            --own-urls urls.json \
+            --icon-base "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/extensions" \
+            --out site
+
+      - name: Publish to the repo branch
+        run: |
+          set -euo pipefail
+          cp own/README.md site/README.md
+          if git -C own fetch --depth 1 origin repo 2>/dev/null; then
+            git -C own show FETCH_HEAD:index.json > old-index.json 2>/dev/null || true
+          fi
+          if [ -f old-index.json ] && cmp -s old-index.json site/index.json; then
+            echo "Index unchanged, nothing to publish."
+            exit 0
+          fi
+          cd site
+          git init -q -b repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "Update index"
+          git push --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" repo
