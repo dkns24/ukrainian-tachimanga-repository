@@ -1,7 +1,7 @@
 """Build this repository's extension index (index.pb + index.json + index.html).
 
 It combines:
-  * every Keiyoushi extension that has at least one English or Ukrainian source
+  * every Keiyoushi extension whose sources are all English or Ukrainian
     (the APK/JAR links keep pointing at Keiyoushi's own releases), and
   * the extensions built from this repository's `extensions/` folder.
 
@@ -31,7 +31,8 @@ KEIYOUSHI_SIGNING_KEY = "9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a
 
 
 def wanted(ext) -> bool:
-    return any(source.language in LANGUAGES for source in ext.sources)
+    # Only extensions whose every source is English or Ukrainian; multi-language ones are skipped.
+    return bool(ext.sources) and all(source.language in LANGUAGES for source in ext.sources)
 
 
 def relabel(ext) -> None:

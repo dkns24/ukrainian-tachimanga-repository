@@ -17,7 +17,7 @@
 
 ## Що всередині
 
-- **Усі розширення [Keiyoushi](https://github.com/keiyoushi/extensions-source) з англійськими або українськими джерелами** (≈600). Файли завантажуються безпосередньо з релізів Keiyoushi. Список оновлюється автоматично щодня.
+- **Усі розширення [Keiyoushi](https://github.com/keiyoushi/extensions-source), у яких є лише англійські або українські джерела** (≈490). Багатомовні розширення (MangaDex, Webtoons, MANGA Plus тощо) не включені. Файли завантажуються безпосередньо з релізів Keiyoushi. Список оновлюється автоматично щодня.
 - **Українські**: Zenko, Honey Manga, MANGA/in/UA, Mangarama, Faust, DGManga, ComixTopia.
 - **Картопелька** (kartopelka.fun) — розширення написане тут, у `extensions/uk/kartopelka`. Кожен випуск коміксу — окремий розділ з однією сторінкою.
 
@@ -28,7 +28,7 @@
 GitHub Actions (`.github/workflows/build.yml`) щодня та після кожної зміни:
 
 1. збирає розширення з папки `extensions/` за допомогою системи збірки Keiyoushi і викладає APK/JAR у Releases;
-2. бере актуальний каталог Keiyoushi, відбирає з нього англійські й українські розширення;
+2. бере актуальний каталог Keiyoushi, відбирає з нього лише англійські й українські розширення;
 3. публікує `index.pb` (формат Mihon 0.20+, який читає Tachimanga) у гілку `repo`.
 
 Щоб опублікувати зміни у власному розширенні, збільште `versionCode` у його `build.gradle.kts`.
