@@ -111,7 +111,7 @@ jobs:
       - name: Build the index
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet protobuf
+          python3 -m pip install --quiet --user --upgrade protobuf
           curl -fsSL https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.json -o keiyoushi-index.json
           PYTHONPATH=ks/.github/scripts python3 own/scripts/build_index.py \
             --keiyoushi-index keiyoushi-index.json \
